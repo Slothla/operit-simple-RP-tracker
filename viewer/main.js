@@ -57,7 +57,7 @@ function inspectState(event) {
 }
 // Self-contained: Operit may dispatch the serialized hook without its module.
 // Only project a player-enabled snapshot. Never write, settle a round or send a request.
-function project07(event,override) {
+function project07(event,override,checkOnly=false) {
     try {
         const p=event?.eventPayload, a=p?.metadata?.activePrompt;
         if (!p || (p.stage||event.eventName)!=="before_send_to_model" ||
@@ -66,7 +66,9 @@ function project07(event,override) {
         const prefs=Java.getApplicationContext().getSharedPreferences("slothla_rp_tracker_02",0);
         const raw=prefs.getString("prompt:"+JSON.stringify([p.chatId,a.id]),"");
         if(!raw)return null;
-        const {text,labels}=override||JSON.parse(String(raw));
+        if(override===false)return null;
+        const {text,labels,held}=override||JSON.parse(String(raw));
+        if(held&&!checkOnly)return null;
         if(!text || !Array.isArray(labels))return null;
         const marker="[Simple RP Tracker / 07]\n";
         const turns=p.preparedHistory.slice();
@@ -88,13 +90,13 @@ function project07(event,override) {
 }
 // Only the real send hook may request a proposal. Cost estimates remain read-only.
 async function prepare07(event) {
-    const snapshot=project07(event);
+    const snapshot=project07(event,null,true);
     if(!snapshot)return null;
     try {
         const p=event.eventPayload, id={chatId:p.chatId,cardId:p.metadata.activePrompt.id};
         const block=await Flow07.prepare(id,p);
         return project07(event,block);
-    }catch{return project07(event)}
+    }catch{return null}
 }
 async function persisted07(event) {
     const p=event?.eventPayload;

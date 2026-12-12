@@ -9,14 +9,16 @@ module.exports=async({api,payload,m,od,round,flow,state,setCard})=>{
     {key:"both",type:"text",initial:"",volatile:true},
     {key:"caption",type:"text",derived:{kind:"template",pattern:"t={Ticks}"}}
   ]);
-  let history=[],calls=[],seq=Date.now()+1000,model;
-  const tick=()=>++seq;
+  let history=[],calls=[],seq=0,model;
+  // Keep mock events ordered and at least as recent as each real hook start, even on slow hosts.
+  const tick=()=>(seq=Math.max(Date.now(),seq+1));
   const message=(sender,content)=>({chatId:"one",sender,timestamp:tick(),content,
     completedAt:sender==="ai"?tick():0,selectedVariantIndex:0});
   const user=()=>history.unshift(message("user","private user input"));
   const reply=(s="private AI answer")=>{const r=message("ai",s);history.unshift(r);return r};
   chat.getMessages=async(chatId,opts)=>{
-    a.equal(chatId,"one");a.deepEqual(opts,{order:"desc",limit:5});return {chatId,messages:history.slice(0,5)};
+    a.equal(chatId,"one");a.equal(opts.order,"desc");a.ok(opts.limit>=5&&opts.limit<=96);
+    return {chatId,messageCount:history.length,messages:history.slice(0,opts.limit)};
   };
   const output=updates=>({text:JSON.stringify(updates),finishReason:"stop"});
   const normal=body=>output(body.side==="user"?{ticks:body.currentState.ticks+1,both:"ok"}:{score:body.currentState.score+1});

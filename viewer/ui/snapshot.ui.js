@@ -3,6 +3,7 @@ function Screen(ctx) {
   const ui=ctx.UI, api=RP07;
   const [snapshot]=ctx.useState("snapshotText",""), [chat]=ctx.useState("chatId","");
   const [selected]=ctx.useState("message",null), [job,setJob]=ctx.useState("rpJob",null);
+  const [info,setInfo]=ctx.useState("rpTrailInfo",null);
   const [mode,setMode]=ctx.useState("rpMode","SUMMARY"), [route,setRoute]=ctx.useState("rpRoute","");
   const [once,setOnce]=ctx.useState("rpOnce",false);
   const [page,setPage]=ctx.useState("rpPage","snapshot");
@@ -26,13 +27,17 @@ function Screen(ctx) {
   }
   function go(p){setHidden(false);setPage(p)}
   function back(p="home"){button("返回",()=>go(p))}
+  function display(saved){
+    // Keep the full branch archive out of Compose state and edit callbacks.
+    setRecord({...saved,current:saved.current?{...saved.current,trail:null}:null});
+  }
   async function open(){
-    const identity=await api.identity(chat), saved=api.load(identity);
-    setId(identity);setRecord(saved);setJob(api.receipt(identity));go("home");
+    const identity=await api.identity(chat), result=await Flow07.inspect(identity,selected);
+    setId(identity);display(result.saved);setInfo(result.info);setJob(api.receipt(identity));go("home");
   }
   async function commit(next,note,undo=false){
     const saved=await api.save(id,record.revision,next,undo);
-    setRecord(saved);setJob(null);setIncoming(null);setInput("");go("home");setMessage(note);
+    display(saved);setInfo(null);setJob(null);setIncoming(null);setInput("");go("home");setMessage(note);
   }
   function preview(doc){
     if(!doc)return;
@@ -71,6 +76,7 @@ function Screen(ctx) {
         (f.type==="counter"?"整数":"数值")+"（"+(f.min??"不限")+" 至 "+(f.max??"不限")+"）";
       body.push(ui.TextField({label,value:String(value),singleLine:f.type!=="text",maxLines:f.type==="text"?6:1,onValueChange:setValue}));
     }
+    if(row.auto&&info?.retained)text("修改会更新当前存档。依赖原值的后续存档将失效。");
     button("保存修改",()=>{
       let v=value;
       if(f.type==="meter"||f.type==="counter"){
@@ -84,18 +90,27 @@ function Screen(ctx) {
   function autoPanel(){
     const names={capsules:"本地胶囊",SUMMARY:"摘要模型",CHAT:"聊天模型"};
     header("自动结算 · "+names[row.auto.mode]);
+    if(info?.moved)header("已按当前聊天恢复 07。");
+    if(info?.cancelled)text("已取消不再匹配的待结算记录。");
+    if(info?.reason)text(info.reason,"bodyMedium","error");
+    if(info?.retained)text("本机保留 "+info.retained+" 份回复存档"+(info.trimmed?"，早期记录已精简。":"。"));
+    if(info?.selectedValues)button("查看所选回复的 07",()=>go("historic"));
+    if(info?.replay)button("核对后续 "+info.replay+" 轮",()=>go("replay"));
     if(job){
       const progress={before:"正在判断玩家输入",waiting:job.reply?"已收到回复，等待完成信号":"等待完整回复",
         settling:"正在结算回复",failed:"尚未结算"};
       text(progress[job.stage]||"待核对");
       if(job.reason)text(job.reason,"bodyMedium","error");
       text("下方是已确认的进度。结算完成前请先别发下一条。");
+    }else if(info?.blocked){
+      text("恢复匹配的回复版本后，点「刷新进度」。也可以关闭自动结算，按当前剧情手动修正。");
     }else if(row.last){
       text((row.last.manual?"最近一次补结算":"最近一次结算")+"已保存。");
     }else text("从下一轮普通文字对话开始。");
     button("刷新进度",open);
-    if(selected?.sender==="ai"&&selected.completedAt>0)
+    if(!info?.blocked&&!info?.selectedValues&&selected?.sender==="ai"&&selected.completedAt>0)
       button("补结算最新回复",()=>go("retry"));
+    if(info?.retained)text("关闭自动结算只保留当前值，版本存档会清除。");
     button(job?"放弃待结算并关闭自动发送":"关闭自动结算和发送",
       ()=>commit({...row,inject:false},"已保留确认过的值。"));
   }
@@ -107,22 +122,40 @@ function Screen(ctx) {
   if(page==="snapshot"){
     text(snapshot||"这条消息未携带状态。");
     button("本局 07",open);
-    text("07 显示整局最新进度。长按旧消息也不会回滚。");
+    text("按当前聊天核对本局进度。查看旧消息本身不会改变版本。");
   }else if(page==="home"){
     title=row?.auto?"本局 07 · 自动":"本局 07 · 手动";
     if(row){
-      text(row.doc.name+" · "+(!row.doc.enabled?"已暂停":row.inject?"随聊天发送":"仅本地"));
+      text(row.doc.name+" · "+(!row.doc.enabled?"已暂停":info?.blocked?"待核对":row.inject?"随聊天发送":"仅本地"));
       if(row.auto)autoPanel();
       else text("剧情变化后请手动更新。");
       if(api.def(row.doc).userEditable!==true)text("作者没有开放手动修改。");
       button("管理 07",()=>go("manage"));
       if(record.backup)button("撤销上次操作并关闭发送",()=>commit({...record.backup,inject:false},"已恢复上一步。",true));
-      list(row,!job);
+      list(row,!job&&!info?.blocked);
     }else{
       text("这局还没有 07。只需为想记录进度的 RP 聊天导入一次。");
       button("导入 07",()=>go("import"));
     }
     button("查看所选消息",()=>go("snapshot"));
+  }else if(page==="historic"){
+    title="所选回复的 07 · 只读";
+    text("这是这条回复结算后的值。查看不会替换当前进度。");
+    back();
+    list({...row,values:info.selectedValues},false);
+  }else if(page==="replay"){
+    title="按当前版本回放";
+    text("只重算后续 "+info.replay+" 轮的 07，不改聊天正文。请先核对这些回复完整且属于你要保留的剧情。");
+    if(row.auto.mode==="capsules")text("仅本地计算，不额外调用模型。");
+    else text("会向所选功能模型发送这些回合的对话、内部记录、状态和判定规则。最多额外调用 "+(2*info.replay)+" 次，可能产生费用。");
+    text("每轮核对后分别保存。若中途失败，已完成的回合仍然保留。");
+    button("确认回放这几轮",async()=>{
+      try{
+        await Flow07.replay(id,record.revision,info.signature,info.replay);
+        await open();setMessage("已按当前版本更新。");
+      }catch(e){await open();throw e}
+    });
+    back();
   }else if(page==="import"){
     title="导入 07";
     text("可选择 07 原文、只有一份 07 的 ZIP 或含 SlothTale Tracker 的酒馆 JSON。");
@@ -168,6 +201,7 @@ function Screen(ctx) {
   }else if(page==="auto"){
     title="自动结算 · 本局 RP";
     text("从下一轮开始。插件核对本局最近消息，把全部字段当前值（含隐藏项）随普通文字聊天发送。请只用可信的卡。");
+    text("为方便回滚，本机最多保留 32 份回复的 07 进度。删除聊天里的消息后，相应存档仍可能保留。解除本局绑定可清除插件记录。");
     const options=[["SUMMARY","使用摘要模型"],["CHAT","使用聊天模型"]];
     if(Round07.capsuleMode(api.def(row.doc)))options.unshift(["capsules","本地处理计数和胶囊"]);
     for(const [key,label] of options)button((key===mode?"✓ ":"")+label,()=>setMode(key));

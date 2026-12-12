@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "toolpkg_id": "com.slothla.rp_tracker_probe",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "api_version": "1.0.1",
   "main": "main.js",
   "enabled_by_default": true,
@@ -10,8 +10,8 @@
     "en": "Simple RP Tracker for Operit (beta)"
   },
   "description": {
-    "zh": "本轮快照与 SlothTale 07。可选本局自动结算，默认关闭。模型模式每轮最多额外调用两次。",
-    "en": "Message snapshots and SlothTale 07. Optional per-chat automation, off by default. Up to two extra model calls per turn."
+    "zh": "长按查看本轮快照。自动 07 支持重生成、切换版本和删除后的进度核对。默认手动，模型结算和回放可能额外计费。",
+    "en": "RP snapshots and branch-aware SlothTale 07. Manual by default. Optional model settlement and replay may incur additional charges."
   },
   "subpackages": []
 }
