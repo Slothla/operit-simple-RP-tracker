@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "toolpkg_id": "com.slothla.rp_tracker_probe",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "api_version": "1.0.1",
   "main": "main.js",
   "enabled_by_default": true,
   "display_name": {
-    "zh": "Simple RP Tracker · RP 状态查看器",
-    "en": "Simple RP Tracker for Operit"
+    "zh": "Simple RP Tracker · 07 测试版",
+    "en": "Simple RP Tracker for Operit (beta)"
   },
   "description": {
-    "zh": "把 slothstate 标签显示为小标记。长按 AI 消息查看这条消息携带的快照。仅读取选中的消息，不负责推进剧情。",
-    "en": "Display slothstate as a small marker. Long-press an AI message to inspect its embedded snapshot. Read-only."
+    "zh": "长按消息查看本轮快照，或给本局 RP 导入 SlothTale 07。手动修改，默认不发送给模型。",
+    "en": "Inspect message snapshots or attach a SlothTale 07 to one RP chat. Manual edits, model context off by default."
   },
   "subpackages": []
 }

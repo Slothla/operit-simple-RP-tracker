@@ -1,0 +1,16 @@
+{
+  "ourdreamTracker": 1,
+  "userEditable": true,
+  "instructions": "记录乘客准备搭乘的船和行李签，只随明确的决定变动。",
+  "fields": [
+    {"key":"departure","label":"开船时间","type":"time","initial":"22:30","visible":true},
+    {"key":"ticket","label":"去向","type":"enum","options":["未决定","搭船","留在岸上"],"initial":"未决定","visible":true},
+    {"key":"items","label":"行李签","type":"multi_enum","options":["蓝伞","手提箱","背包"],"initial":[],"visible":true},
+    {"key":"tag","label":"签号","type":"counter","min":1,"max":99,"initial":1,"visible":true},
+    {"key":"rain","label":"雨势","type":"meter","min":0,"max":10,"initial":2.5,"visible":true},
+    {"key":"gate","label":"已检票","type":"boolean","initial":false,"visible":true},
+    {"key":"memo","label":"备注","type":"text","initial":"","visible":true,"maxLength":60},
+    {"key":"shift","label":"值班记录","type":"text","initial":"晚班","visible":false},
+    {"key":"summary","label":"船票","type":"text","derived":{"kind":"template","pattern":"{开船时间} · {去向}"},"visible":true}
+  ]
+}

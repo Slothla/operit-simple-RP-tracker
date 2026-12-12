@@ -6,7 +6,7 @@ function renderState() {
 function inspectState(event) {
     // Keep callbacks self-contained for hosts that serialize the function alone.
     const p = (event && event.eventPayload) || {};
-    const raw = String((p.message && p.message.content) || "").replace(/\r\n?/g,"\n");
+    const raw = String((p.message && p.message.sender !== "user" && p.message.content) || "").replace(/\r\n?/g,"\n");
     const result = function(text){ return {dialog:{state:{snapshotText:text}}}; };
     const lines = raw.split("\n");
     let fence = "", outside = [], start = -1, end = -1, bad = false;
@@ -55,15 +55,49 @@ function inspectState(event) {
     }
     return result((list ? list + "\n\n原始记录\n" : "") + body);
 }
+// Self-contained: Operit may dispatch the serialized hook without its module.
+// Only project a player-enabled snapshot. Never write, settle a round or send a request.
+function project07(event) {
+    try {
+        const p=event?.eventPayload, a=p?.metadata?.activePrompt;
+        if (!p || (p.stage||event.eventName)!=="before_send_to_model" ||
+            p.functionType!=="CHAT" || p.promptFunctionType!=="CHAT" || p.metadata?.isSubTask!==false ||
+            !p.chatId || !a?.id || a.type!=="character_card" || !Array.isArray(p.preparedHistory)) return null;
+        const prefs=Java.getApplicationContext().getSharedPreferences("slothla_rp_tracker_02",0);
+        const raw=prefs.getString("prompt:"+JSON.stringify([p.chatId,a.id]),"");
+        if(!raw)return null;
+        const {text,labels}=JSON.parse(String(raw));
+        if(!text || !Array.isArray(labels))return null;
+        const marker="[Simple RP Tracker / 07]\n";
+        const turns=p.preparedHistory.slice();
+        if(turns.some(t=>t.kind==="SYSTEM"&&t.content?.startsWith(marker)))return null;
+        const tail=turns[turns.length-1];
+        if(tail && (tail.kind==="TOOL_CALL"||tail.kind==="TOOL_RESULT"))return null;
+        for(let i=0;i<turns.length;i++){
+            const t=turns[i];
+            if(t.kind!=="SYSTEM" || typeof t.content!=="string")continue;
+            const content=t.content.replace(/\{([^{}\r\n]+)\}/g,(whole,label,at,s)=>
+                s[at-1]!=="{" && s[at+whole.length]!=="}" && labels.includes(label)
+                ? "["+label+"：见本轮“当前状态”]" : whole);
+            if(content!==t.content)turns[i]={...t,content};
+        }
+        const lastUser=tail?.kind==="USER" && (tail.content===p.rawInput||tail.content===p.processedInput);
+        turns.splice(turns.length-(lastUser?1:0),0,{kind:"SYSTEM",content:marker+text});
+        return {preparedHistory:turns};
+    }catch(e){return null}
+}
 function registerToolPkg() {
     ToolPkg.registerXmlRenderPlugin({id:"sloth_snapshot",tag:"slothstate",function:renderState});
     ToolPkg.registerChatMessageMenuItem({
-        id:"sloth_inspect",title:{zh:"查看本轮状态",en:"RP snapshot"},order:44,
-        senders:["ai"],function:inspectState,
+        id:"sloth_inspect",title:{zh:"查看本轮状态 · 07",en:"RP snapshot · 07"},order:44,
+        senders:["ai","user"],function:inspectState,
         dialog:{screen:"ui/snapshot.ui.js",title:{zh:"本轮状态",en:"RP snapshot"}}
     });
+    ToolPkg.registerPromptFinalizeHook({id:"sloth_manual_07",function:project07});
+    ToolPkg.registerPromptEstimateFinalizeHook({id:"sloth_manual_07_estimate",function:project07});
     return true;
 }
 exports.registerToolPkg = registerToolPkg;
 exports.inspectState = inspectState;
 exports.renderState = renderState;
+exports.project07 = project07;
