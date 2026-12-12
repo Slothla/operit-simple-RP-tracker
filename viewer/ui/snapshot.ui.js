@@ -2,6 +2,9 @@
 function Screen(ctx) {
   const ui=ctx.UI, api=RP07;
   const [snapshot]=ctx.useState("snapshotText",""), [chat]=ctx.useState("chatId","");
+  const [selected]=ctx.useState("message",null), [job,setJob]=ctx.useState("rpJob",null);
+  const [mode,setMode]=ctx.useState("rpMode","SUMMARY"), [route,setRoute]=ctx.useState("rpRoute","");
+  const [once,setOnce]=ctx.useState("rpOnce",false);
   const [page,setPage]=ctx.useState("rpPage","snapshot");
   const [id,setId]=ctx.useState("rpId",null), [record,setRecord]=ctx.useState("rpRecord",null);
   const [input,setInput]=ctx.useState("rpInput",""), [incoming,setIncoming]=ctx.useState("rpDoc",null);
@@ -25,11 +28,11 @@ function Screen(ctx) {
   function back(p="home"){button("返回",()=>go(p))}
   async function open(){
     const identity=await api.identity(chat), saved=api.load(identity);
-    setId(identity);setRecord(saved);go("home");
+    setId(identity);setRecord(saved);setJob(api.receipt(identity));go("home");
   }
   async function commit(next,note,undo=false){
     const saved=await api.save(id,record.revision,next,undo);
-    setRecord(saved);setIncoming(null);setInput("");go("home");setMessage(note);
+    setRecord(saved);setJob(null);setIncoming(null);setInput("");go("home");setMessage(note);
   }
   function preview(doc){
     if(!doc)return;
@@ -78,6 +81,24 @@ function Screen(ctx) {
     });
     back();
   }
+  function autoPanel(){
+    const names={capsules:"本地胶囊",SUMMARY:"摘要模型",CHAT:"聊天模型"};
+    header("自动结算 · "+names[row.auto.mode]);
+    if(job){
+      const progress={before:"正在判断玩家输入",waiting:job.reply?"已收到回复，等待完成信号":"等待完整回复",
+        settling:"正在结算回复",failed:"尚未结算"};
+      text(progress[job.stage]||"待核对");
+      if(job.reason)text(job.reason,"bodyMedium","error");
+      text("下方是已确认的进度。结算完成前请先别发下一条。");
+    }else if(row.last){
+      text((row.last.manual?"最近一次补结算":"最近一次结算")+"已保存。");
+    }else text("从下一轮普通文字对话开始。");
+    button("刷新进度",open);
+    if(selected?.sender==="ai"&&selected.completedAt>0)
+      button("补结算最新回复",()=>go("retry"));
+    button(job?"放弃待结算并关闭自动发送":"关闭自动结算和发送",
+      ()=>commit({...row,inject:false},"已保留确认过的值。"));
+  }
   let title="本轮状态 · 只读";
   if(busy)header("处理中…");
   if(error)text(error,"bodyMedium","error");
@@ -88,14 +109,15 @@ function Screen(ctx) {
     button("本局 07",open);
     text("07 显示整局最新进度。长按旧消息也不会回滚。");
   }else if(page==="home"){
-    title="本局 07 · 手动";
+    title=row?.auto?"本局 07 · 自动":"本局 07 · 手动";
     if(row){
       text(row.doc.name+" · "+(!row.doc.enabled?"已暂停":row.inject?"随聊天发送":"仅本地"));
-      text("剧情变化后请手动更新。");
+      if(row.auto)autoPanel();
+      else text("剧情变化后请手动更新。");
       if(api.def(row.doc).userEditable!==true)text("作者没有开放手动修改。");
       button("管理 07",()=>go("manage"));
       if(record.backup)button("撤销上次操作并关闭发送",()=>commit({...record.backup,inject:false},"已恢复上一步。",true));
-      list(row,true);
+      list(row,!job);
     }else{
       text("这局还没有 07。只需为想记录进度的 RP 聊天导入一次。");
       button("导入 07",()=>go("import"));
@@ -130,6 +152,9 @@ function Screen(ctx) {
   }else if(page==="manage"){
     title="管理本局 07";
     if(row.doc.enabled){
+      if(!row.auto)button("开启自动结算",()=>{
+        setMode(Round07.capsuleMode(api.def(row.doc))?"capsules":"SUMMARY");setOnce(false);setRoute("");go("auto");
+      });
       if(row.inject)button("停止随聊天发送",()=>commit({...row,inject:false},"已停止发送。"));
       else button("设置随聊天发送",()=>go("send"));
     }
@@ -139,6 +164,36 @@ function Screen(ctx) {
     button("把当前值另存为新开局",()=>go("checkpoint"));
     button("替换或追加",()=>go("import"));
     button("解除绑定",()=>go("unbind"));
+    back();
+  }else if(page==="auto"){
+    title="自动结算 · 本局 RP";
+    text("从下一轮开始。插件核对本局最近消息，把全部字段当前值（含隐藏项）随普通文字聊天发送。请只用可信的卡。");
+    const options=[["SUMMARY","使用摘要模型"],["CHAT","使用聊天模型"]];
+    if(Round07.capsuleMode(api.def(row.doc)))options.unshift(["capsules","本地处理计数和胶囊"]);
+    for(const [key,label] of options)button((key===mode?"✓ ":"")+label,()=>setMode(key));
+    if(mode==="capsules"){
+      text("不额外调用模型。每轮玩家和角色各让对应计数器加一。只按角色回复中的 CAPSULE 指令封存或开启，已占用的槽不会被覆盖。确认你的卡使用这套规则再开启。");
+    }else{
+      text("每轮最多额外调用两次所选功能模型，可能产生费用。它会收到 07 规则与全部值、有关的上一条角色回复、本轮输入和回复（含内部记录）。超时会保留已确认进度。");
+      button(once?"双方字段只判玩家侧 ✓":"双方字段在两侧分别判定 ✓",()=>setOnce(!once));
+      text("如果剧情有 [Active External: …] 标记，只粘贴本局生效的标记行。没有就留空。");
+      body.push(ui.TextField({label:"可选的剧情标记",value:route,maxLines:3,onValueChange:setRoute}));
+    }
+    button(mode==="capsules"?"确认本地结算并发送状态":"同意发送并开启模型结算",()=>{
+      const markers=mode==="capsules"?"":route.trim();
+      if(markers.length>512||markers&&!markers.split(/\r?\n/).every(s=>/^\[Active External: [^\]\n]+\] .+$/.test(s)))
+        throw Error("只能填写剧情中的标记行。");
+      return commit({...row,auto:{mode,bothOnce:mode!=="capsules"&&once,route:markers},inject:true},"本局自动结算已开启。");
+    });
+    back("manage");
+  }else if(page==="retry"){
+    title="只补状态";
+    text("请确认选中的是本局最新一条完整的 AI 回复。不会重发正文。中断、工具消息或切换分支后请先核对，必要时改为手动。");
+    if(row.auto.mode!=="capsules")text(job?.pre?"复用成功的玩家侧结果，最多再请求一次。":"最多再请求两次模型，可能产生费用。");
+    button("确认回复完整，补结算",async()=>{
+      await Flow07.retry(id,record.revision,selected,job?.token||"");
+      await open();setMessage("已补结算。");
+    });
     back();
   }else if(page==="checkpoint"){
     title="另存一份 07";

@@ -12,12 +12,13 @@ with ZipFile(target, "w") as archive:
     def put(name, data):
         archive.writestr(ZipInfo(name), data.replace(b"\r\n", b"\n"), compress_type=ZIP_DEFLATED)
 
-    for name in ("manifest.json", "main.js"):
-        put(name, (viewer / name).read_bytes())
+    put("manifest.json", (viewer / "manifest.json").read_bytes())
     put("SlothTale-LICENSE.txt", (root / "lib/SlothTale-LICENSE.txt").read_bytes())
     # Compose dialog scripts run independently of main.js.
-    code = [b';(function(exports){ "use strict";']
-    code.extend((root / "lib" / name).read_bytes() for name in ("engine.js", "files.js", "manager.js"))
-    code.extend([(viewer / "ui/snapshot.ui.js").read_bytes(), b"})(exports);\n"])
-    put("ui/snapshot.ui.js", b"\n".join(code))
+    for entry in ("main.js", "ui/snapshot.ui.js"):
+        code = [b';(function(exports){ "use strict";']
+        for name in ("engine", "files", "manager", "round", "flow"):
+            code.append((root / "lib" / (name + ".js")).read_bytes())
+        code.extend([(viewer / entry).read_bytes(), b"})(exports);\n"])
+        put(entry, b"\n".join(code))
 print(target.name)

@@ -2,18 +2,18 @@
 
 在 [Operit](https://github.com/AAswordman/Operit) 里玩 RP，平时看故事，想查进度时长按消息。
 
-**0.2.0 测试版 · 面向 Operit 一代标准文字聊天**
+**0.3.0 测试版 · 面向 Operit 一代标准文字聊天**
 
-[下载插件 .toolpkg](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.2.0.toolpkg) · [《末班船》角色卡](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/ferry.json) · [配套 07](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/07_State_Tracker.json) · [旧版 0.1.2](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.1.2.toolpkg)
+[下载插件 .toolpkg](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.3.0.toolpkg) · [《末班船》角色卡](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/ferry.json) · [配套 07](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/07_State_Tracker.json) · [退回 0.2.0](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/7c4c10b219506f200992385b7b5da5af9c67edd3/dist/simple-RP-tracker-0.2.0.toolpkg)
 
 世界书里可以写“码头有个寄存柜，林禾值夜班”。Tracker 记的是“你刚把蓝伞寄在这里，后来又取走了”。
 
 | 长按消息，选「查看本轮状态 · 07」 | 记录了什么 | 谁负责更新 |
 | --- | --- | --- |
 | 打开后看到的本轮状态 | 这条 AI 回复结尾的内部快照。回看旧消息能看到当时的记录 | 写故事的模型 |
-| 再点「本局 07」 | 当前角色在这局聊天里的最新进度。长按旧消息也不会回滚 | 这一版由玩家手动更新 |
+| 再点「本局 07」 | 当前角色在这局聊天里的最新进度。长按旧消息也不会回滚 | 默认手动，也可为本局开启自动结算 |
 
-两种记录可以单独使用，互相不会覆盖。**0.2.0 没有自动结算。** 角色说“收到了”时，插件不会自动勾选行李，也不会按回合推进计数、掷骰或改写隐藏字段。
+两种记录可以单独使用，互相不会覆盖。**自动结算默认关闭，升级也不会自动开启。** 如果只想读消息里的状态，长按查看即可。
 
 ## 在手机上试一局
 
@@ -25,6 +25,30 @@
 6. 如果希望模型参考你填的值，点「管理 07 → 设置随聊天发送」，看完提示再确认。默认只保存在本机。**开启后会发送隐藏字段的值。** 模型收到的值会一直沿用到你下次修改，请及时更新。
 
 如果只想查看内部快照，做到第 3 步就可以了。无需额外安装制卡 Skill。陪伴聊天无需绑定 07。
+
+## 开启本局自动结算
+
+先绑定 07，再点「管理 07 → 开启自动结算」。选好方式后确认，从下一轮生效。**两种自动模式都会把包括隐藏字段在内的当前值给聊天模型。** 不需要发送时，可以只在本机手动记录。
+
+| 方式 | 适用场景 | 每轮额外模型请求 |
+| --- | --- | --- |
+| 本地处理计数和胶囊 | 符合下方四字段规则的卡，需玩家确认 | 0 |
+| 使用摘要模型或聊天模型 | 需要根据对话判断的 07，例如行李是否已经交给对方 | 0 到 2 次，补结算另计 |
+
+**模型模式可能额外计费。** 它使用 Operit 已配置的功能模型，摘要模型可能由另一家服务商提供。玩家说完后，插件把上条角色回复作为背景，用玩家本轮输入做第一次判断。角色回复完整保存并收到生成完成通知后，再以本轮玩家输入为背景，按角色回复做第二次判断。判定请求包含相应字段的规则、全部当前值、相关消息和内部记录。无可写字段时跳过该侧。可选让双方共用的字段只在玩家侧判断。剧情需要 `[Active External: …]` 标记时，请只填当前剧情中生效的标记行，插件不会读取整份剧情。
+
+回复前最多给模型约 5 秒。若耗时过长、没有收到完成通知、消息被改过或模型返回无效值，会保留已确认进度。宿主的钩子也有时间限制，正文可能先发出。请先打开「本局 07 → 刷新进度」核对，再继续下一轮。
+
+- **补结算**　长按最新的完整 AI 回复，点「本局 07 → 补结算最新回复」。复用成功的玩家侧判断，只补缺失部分。不会重新生成正文。中断的半条回复请勿确认。
+- **放弃**　不想补算时，关闭自动结算和发送，必要时手动修正，再为后续回合开启。旧请求即使返回，也不能覆盖新进度。
+- **本地模式**　只对恰好使用 `dice_a`、`dice_b` 和 `capsules_1_4`、`capsules_5_8` 的对应类型和判定侧开放。每轮玩家和角色计数各加一，按角色回复里的独立注释行处理八个槽位。例如 `<!-- CAPSULE | seal 2 · 06-26 · 码头的蓝伞 -->` 和 `<!-- CAPSULE | open 2 -->`。不覆盖已占用的槽，同轮开启优先。带 slothstate 时只看块内指令。其他自然语言规则请用模型模式。
+
+## 升级与回退
+
+保留原始角色文件。升级或回退前，先停止自动结算和发送，再在「管理 07」中导出原定义和当前开局。新版本沿用 0.2 的存储，同名插件按宿主支持的方式替换。若宿主不允许降级，可先用 0.3 的手动模式。不要为此清除整个应用的数据。
+
+- [0.2.0 手动版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/7c4c10b219506f200992385b7b5da5af9c67edd3/dist/simple-RP-tracker-0.2.0.toolpkg) 支持按局绑定和导出。若替换后看不到进度，可以重新导入另存的开局文件。
+- [0.1.2 只读版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.1.2.toolpkg) 只能查看内部快照。
 
 ## 从 SlothTale 带过来
 
@@ -63,12 +87,12 @@
 ## 数据和兼容范围
 
 - 在选中消息上查看内部快照。打开「本局 07」后，通过 Operit 查询聊天信息，按聊天 ID 和角色 ID 保存到应用本地存储。只支持已绑定角色的单人聊天。Operit 可能按名称查角色，建议同名副本加不同后缀。
-- 插件不会主动调用模型或联网。打开发送后，插件在普通聊天请求及其用量估算中加入当前字段值，不会把状态作为一条聊天消息写回。仅使用可信的卡和定义。不要在字段里保存秘密。
-- 07 的绑定范围不会改变 Operit 的跨对话记忆开关。需要独立剧情时，请另行检查宿主的记忆设置。换分支、重生成、删除消息都不会自动回滚 07。删除聊天前，建议先解除绑定。
+- 仅模型结算模式会通过 Operit 额外调用模型。预估用量时只读已确认的状态，不发起结算。自动模式通过宿主查询最近几条消息，插件在本地保留定义、字段值、上一份备份和核对消息用的时间与摘要标识。字段值可能包含对话内容。仅使用可信的卡和定义，不要在字段里保存秘密。
+- 07 的绑定范围不会改变 Operit 的跨对话记忆开关。需要独立剧情时，请另行检查宿主的记忆设置。能辨认同一玩家消息时，重新生成的版本复用原预判。未提供完整分支回放。切换旧版本、编辑或删除消息后请手动核对。删除聊天前，建议先解除绑定。
 - 已用 Operit 1.12.2 的注册和界面脚本做离线测试。Android 系统文件选择、权限、存储、实际模型请求和不同聊天样式仍需真机验证。
 
 ## 来源与开发
 
 追踪剧情状态的思路借鉴了 OurDream 的 Tracker。项目由社区维护，与 OurDream 官方无隶属关系。07 的校验和计算复用 [SlothTale 的追踪器引擎](https://github.com/Slothla/slothtale/blob/fca84b350d20bbca3adc19e8b28b2ec7787ba707/src/app/02506_tracker_engine.js)，保留 [MIT 许可](lib/SlothTale-LICENSE.txt)。
 
-在仓库目录运行 `node check.cjs` 做离线测试，运行 `python3 build.py` 生成安装包。需要 Node.js 18 或以上和 Python 3，均只用标准库。插件入口和界面在 [viewer](viewer/)，07 解析与本地存储在 [lib](lib/)。
+在仓库目录运行 `node check.cjs` 做离线测试，运行 `python3 build.py` 生成安装包。`python3 verify.py` 会另行构建一份，比对发布包里的每个文件，再对实际安装包运行同一套离线测试。需要 Node.js 18 或以上和 Python 3，均只用标准库。插件入口和界面在 [viewer](viewer/)，07 计算、结算和存储在 [lib](lib/)。

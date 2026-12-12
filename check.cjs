@@ -4,11 +4,12 @@ process.chdir(__dirname);
 const read=f=>fs.readFileSync(f,'utf8');
 const built=process.env.TRACKER_BUILT;
 const api={registerXmlRenderPlugin(v){this.xml=v},registerChatMessageMenuItem(v){this.menu=v},
+ registerChatMessageHook(v){this.persisted=v},registerChatRuntimeHook(v){this.runtime=v},
  registerPromptFinalizeHook(v){this.prompt=v},registerPromptEstimateFinalizeHook(v){this.estimate=v}};
-const probe=Function('ToolPkg','exports',read(path.join(built||'viewer','main.js'))+'\nreturn exports')(api,{});
+const libs=['engine','files','manager','round','flow'].map(f=>read('lib/'+f+'.js')).join('\n');
+const probe=Function('ToolPkg','exports',(built?'':libs+'\n')+read(path.join(built||'viewer','main.js'))+'\nreturn exports')(api,{});
 probe.registerToolPkg();
-const libs=['engine','files','manager'].map(f=>read('lib/'+f+'.js')).join('\n');
-const {m,io,od}=Function(libs+'\nreturn {m:RP07,io:Files07,od:ODTracker}')();
+const {m,io,od,flow,round}=Function(libs+'\nreturn {m:RP07,io:Files07,od:ODTracker,flow:Flow07,round:Round07}')();
 const script=built?read(path.join(built,'ui/snapshot.ui.js')):libs+'\n'+read('viewer/ui/snapshot.ui.js');
 const ui=Function('exports',script+'\nreturn exports.default')({});
 const independent=fn=>Function('return ('+String(fn)+')')();
@@ -82,7 +83,7 @@ function zip(entries){
 const source=read('examples/07_State_Tracker.json'), def=JSON.parse(source);
 const doc=m.read({text:source}), row={...m.plan(doc),inject:false};
 const wrapCard=(d,e,enabled)=>JSON.stringify({data:{extensions:{mizuki_smallpack_v06:{tracker:{enabled,definition:d}},mizuki_od_v08:{tracker:e}}}});
-const prompt=independent(api.prompt.function), estimate=independent(api.estimate.function);
+const prompt=independent(probe.project07), estimate=independent(api.estimate.function);
 const payload={stage:"before_send_to_model",chatId:"one",functionType:"CHAT",promptFunctionType:"CHAT",
  metadata:{activePrompt:{type:'character_card',id:'alpha'},isSubTask:false},rawInput:'hi',
  preparedHistory:[{kind:'SYSTEM',content:'{去向} {{去向}} {{user}} {unknown}'},{kind:'USER',content:'hi'}]};
@@ -160,6 +161,8 @@ async function tests(){
  a.equal(project(),null);a.equal(undo.backup,null);
  await m.save(id,undo.revision,null);a.equal(state.size,0);
  console.log('PASS: 07 types, import, edit, checkpoint, ZIP codec, preferences, isolation, undo, transient context.');
- if(process.env.TRACKER_PLAYTEST)await require(process.env.TRACKER_PLAYTEST)({ui,click,files,state,m,io,od,project,payload});
+ const harness={ui,click,files,state,m,io,od,project,payload,api,flow,round,setCard:value=>{card=value}};
+ await require('./tests/turns.cjs')(harness);
+ if(process.env.TRACKER_PLAYTEST)await require(process.env.TRACKER_PLAYTEST)(harness);
 }
 tests().catch(e=>{console.error(e);process.exitCode=1});

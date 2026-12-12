@@ -57,7 +57,7 @@ function inspectState(event) {
 }
 // Self-contained: Operit may dispatch the serialized hook without its module.
 // Only project a player-enabled snapshot. Never write, settle a round or send a request.
-function project07(event) {
+function project07(event,override) {
     try {
         const p=event?.eventPayload, a=p?.metadata?.activePrompt;
         if (!p || (p.stage||event.eventName)!=="before_send_to_model" ||
@@ -66,7 +66,7 @@ function project07(event) {
         const prefs=Java.getApplicationContext().getSharedPreferences("slothla_rp_tracker_02",0);
         const raw=prefs.getString("prompt:"+JSON.stringify([p.chatId,a.id]),"");
         if(!raw)return null;
-        const {text,labels}=JSON.parse(String(raw));
+        const {text,labels}=override||JSON.parse(String(raw));
         if(!text || !Array.isArray(labels))return null;
         const marker="[Simple RP Tracker / 07]\n";
         const turns=p.preparedHistory.slice();
@@ -86,6 +86,28 @@ function project07(event) {
         return {preparedHistory:turns};
     }catch(e){return null}
 }
+// Only the real send hook may request a proposal. Cost estimates remain read-only.
+async function prepare07(event) {
+    const snapshot=project07(event);
+    if(!snapshot)return null;
+    try {
+        const p=event.eventPayload, id={chatId:p.chatId,cardId:p.metadata.activePrompt.id};
+        const block=await Flow07.prepare(id,p);
+        return project07(event,block);
+    }catch{return project07(event)}
+}
+async function persisted07(event) {
+    const p=event?.eventPayload;
+    if(p?.sender!=="ai"||!(p.completedAt>0))return null;
+    try{await Flow07.signal("message",p)}catch{}
+    return null;
+}
+async function runtime07(event) {
+    const p=event?.eventPayload;
+    if(p?.slot!=="main"||!["completed","error"].includes(p.state))return null;
+    try{await Flow07.signal("runtime",p)}catch{}
+    return null;
+}
 function registerToolPkg() {
     ToolPkg.registerXmlRenderPlugin({id:"sloth_snapshot",tag:"slothstate",function:renderState});
     ToolPkg.registerChatMessageMenuItem({
@@ -93,11 +115,16 @@ function registerToolPkg() {
         senders:["ai","user"],function:inspectState,
         dialog:{screen:"ui/snapshot.ui.js",title:{zh:"本轮状态",en:"RP snapshot"}}
     });
-    ToolPkg.registerPromptFinalizeHook({id:"sloth_manual_07",function:project07});
+    ToolPkg.registerPromptFinalizeHook({id:"sloth_manual_07",function:prepare07});
     ToolPkg.registerPromptEstimateFinalizeHook({id:"sloth_manual_07_estimate",function:project07});
+    ToolPkg.registerChatMessageHook({id:"sloth_receipt_07",function:persisted07});
+    ToolPkg.registerChatRuntimeHook({id:"sloth_complete_07",function:runtime07});
     return true;
 }
 exports.registerToolPkg = registerToolPkg;
 exports.inspectState = inspectState;
 exports.renderState = renderState;
 exports.project07 = project07;
+exports.prepare07 = prepare07;
+exports.persisted07 = persisted07;
+exports.runtime07 = runtime07;
