@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "toolpkg_id": "com.slothla.rp_tracker_probe",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "api_version": "1.0.1",
   "main": "main.js",
   "enabled_by_default": true,
@@ -10,8 +10,8 @@
     "en": "Simple RP Tracker for Operit (beta)"
   },
   "description": {
-    "zh": "长按查看本轮快照。本局 07 可选限制跳级、每轮增量和进阶间隔，随剧情分支回滚。默认手动，模型结算和回放可能额外计费。",
-    "en": "RP snapshots and branch-aware SlothTale 07 with optional pacing rules. Manual by default. Optional model settlement and replay may incur additional charges."
+    "zh": "长按查看本轮快照。07 可按阶段在本地选择长文案，限制跳级，随剧情分支回滚。默认手动，模型结算和回放可能额外计费。",
+    "en": "RP snapshots and branch-aware SlothTale 07 with local stage text and optional pacing rules. Manual by default. Optional model settlement and replay may incur additional charges."
   },
   "subpackages": []
 }

@@ -7,6 +7,8 @@ function Screen(ctx) {
   const [mode,setMode]=ctx.useState("rpMode","SUMMARY"), [route,setRoute]=ctx.useState("rpRoute","");
   const [once,setOnce]=ctx.useState("rpOnce",false);
   const [draft,setDraft]=ctx.useState("rpPacing","");
+  const [stageDraft,setStageDraft]=ctx.useState("rpStageDraft","");
+  const [showStage,setShowStage]=ctx.useState("rpShowStage",false);
   const [page,setPage]=ctx.useState("rpPage","snapshot");
   const [id,setId]=ctx.useState("rpId",null), [record,setRecord]=ctx.useState("rpRecord",null);
   const [input,setInput]=ctx.useState("rpInput",""), [incoming,setIncoming]=ctx.useState("rpDoc",null);
@@ -26,7 +28,7 @@ function Screen(ctx) {
       finally{lock.current=false;setBusy(false)}
     }}));
   }
-  function go(p){setHidden(false);setPage(p)}
+  function go(p){setHidden(false);setShowStage(false);setPage(p)}
   function back(p="home"){button("返回",()=>go(p))}
   function display(saved){
     // Keep the full branch archive out of Compose state and edit callbacks.
@@ -45,7 +47,26 @@ function Screen(ctx) {
     api.plan(doc,row);
     setIncoming(doc);setAppend(false);go("preview");
   }
+  function stagePreview(current,expand=false){
+    const view=api.projection(current,id.name);
+    if(!view.total)return;
+    const size=view.selected.reduce((n,e)=>n+Array.from(e.text).length,0);
+    header("阶段文案 · 当前 "+view.selected.length+" / "+view.total+" 段 · "+size+" 字");
+    if(view.skipped.length)text("状态段空间不足，从 "+view.skipped[0]+" 起省略 "+view.skipped.length+" 个命中段落。","bodyMedium","error");
+    if(!view.selected.length&&!view.skipped.length)text("当前没有匹配的段落。");
+    if(!expand&&view.selected.length)button(showStage?"收起当前文案":"查看当前文案",()=>setShowStage(!showStage));
+    if(expand||showStage)for(const e of view.selected){
+      header(e.id);
+      text(e.text);
+    }
+  }
+  function stageNotice(){
+    if(!api.def(row.doc).slothStage)return;
+    text("主聊还会收到符合条件的阶段文案。省略字段仍参与判断。自动预判后可能切换段落，请先查看完整定义。");
+    stagePreview(row);
+  }
   function list(current,editing){
+    stagePreview(current);
     const fields=api.fields(current), count=fields.filter(f=>f.visible!==true).length;
     header(fields.length+" 个字段"+(count?" · "+count+" 个默认隐藏":""));
     if(count)button(hidden?"收起隐藏字段":"查看隐藏字段",()=>setHidden(!hidden));
@@ -229,7 +250,8 @@ function Screen(ctx) {
     for(const warning of new Set([...incoming.warnings,...planned.doc.warnings]))text(warning);
     if(row){
       text(append?"保留本局已有值和原卡规则，只加入新字段。":"替换后，所有字段都会恢复到新卡的初始值。");
-      button(append?"改为替换":"改为只追加新字段",()=>{api.plan(incoming,row,!append);setAppend(!append);setHidden(false)});
+      if(api.def(incoming).slothStage)text("新卡含阶段文案，仅支持完整替换。想保留现有值可在管理 07 中单独修改文案。");
+      else button(append?"改为替换":"改为只追加新字段",()=>{api.plan(incoming,row,!append);setAppend(!append);setHidden(false)});
       if(planned.skipped.length)text("跳过同名字段 "+planned.skipped.join("、"));
     }
     if(row?.pace)text("替换或追加后清除原有节奏和省略设置，请在开启发送前重新核对。");
@@ -244,6 +266,11 @@ function Screen(ctx) {
     editor();
   }else if(page==="manage"){
     title="管理本局 07";
+    if(!row.auto)button("编辑阶段文案",()=>{
+      const book=api.def(row.doc).slothStage;
+      setStageDraft(book?JSON.stringify(book,null,2):"");go("stage");
+    });
+    else text("自动运行时可查看当前文案。编辑文案前先关闭自动结算，关闭会清除版本存档。");
     if(row.pace)text(Pace07.summary(row.pace));
     if(row.auto)text("修改本局节奏前请先核对进度，再关闭自动结算。关闭会清除版本存档。");
     else button("本局节奏 · 防爆冲",()=>{
@@ -264,6 +291,21 @@ function Screen(ctx) {
     button("替换或追加",()=>go("import"));
     button("解除绑定",()=>go("unbind"));
     back();
+  }else if(page==="stage"){
+    title="编辑阶段文案";
+    text("只粘贴 slothStage 里的 JSON 对象。保存时保留字段值和本局节奏，关闭发送并重新排版 07。留空可移除文案。");
+    text('例如把 phase 换成卡内的数值字段名');
+    text('{"version":1,"entries":[{"id":"初见","when":[{"key":"phase","eq":0}],"text":"他把关心藏在顺手做的小事里。"}]}');
+    body.push(ui.TextField({label:"阶段文案 JSON",value:stageDraft,minLines:4,maxLines:10,onValueChange:setStageDraft}));
+    button("预览文案",()=>{api.withStage(row,stageDraft);go("stageReview")});
+    back("manage");
+  }else if(page==="stageReview"){
+    title="核对阶段文案";
+    const next=api.withStage(row,stageDraft);
+    if(stageDraft.trim())stagePreview(next,true);
+    else text("将移除全部阶段文案。");
+    button(stageDraft.trim()?"保存文案并停止发送":"移除全部文案并停止发送",()=>commit(next,"已保存，开启发送前请核对文案。"));
+    back("stage");
   }else if(page==="pace"){
     title="本局节奏 · 防爆冲";
     pacing();
@@ -279,12 +321,19 @@ function Screen(ctx) {
     text(Pace07.summary(p));
     if(p.rules.some(r=>r.needs||r.daily))text(JSON.stringify(p.rules.filter(r=>r.needs||r.daily),null,2));
     text("不会改写 07。保存后先停止发送，按需重新开启。自动限制不拦手动修正，不改正文。");
+    stagePreview({...row,pace:p});
     header("主聊的 07 预览");
     text(api.stateBlock({...row,pace:p},id.name).text||"不发送 07 状态段");
     button("保存本局节奏",()=>commit({...row,pace:p,inject:false},"设置已保存。可在管理 07 中开启自动结算。"));
     back("pace");
   }else if(page==="auto"){
     title="自动结算 · 本局 RP";
+    stageNotice();
+    if(!row.auto)button("编辑阶段文案",()=>{
+      const book=api.def(row.doc).slothStage;
+      setStageDraft(book?JSON.stringify(book,null,2):"");go("stage");
+    });
+    else text("自动运行时可查看当前文案。编辑文案前先关闭自动结算，关闭会清除版本存档。");
     if(row.pace)text(Pace07.summary(row.pace));
     text("从下一轮开始。插件核对最近消息。除明确省略的字段外，全部当前值（含隐藏项）随普通文字聊天发送。请只用可信的卡。");
     text("为方便回滚，本机最多保留 32 份回复的 07 进度。删除聊天里的消息后，相应存档仍可能保留。解除本局绑定可清除插件记录。");
@@ -328,6 +377,7 @@ function Screen(ctx) {
     back("manage");
   }else if(page==="send"){
     title="随聊天发送 07";
+    stageNotice();
     if(row.pace?.omit.length)text("主聊将省略 "+row.pace.omit.join("、")+"。其他当前值包括隐藏项都会发送。");
     else text("启用后，这局普通文字聊天会把全部当前字段值（包括隐藏字段）交给聊天模型。请先核对内容，只使用可信的角色卡。");
     text("不会自动改数值。过期的状态也会影响剧情，请及时更新。");

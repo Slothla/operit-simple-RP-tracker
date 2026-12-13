@@ -6,7 +6,7 @@ const built=process.env.TRACKER_BUILT;
 const api={registerXmlRenderPlugin(v){this.xml=v},registerChatMessageMenuItem(v){this.menu=v},
  registerChatMessageHook(v){this.persisted=v},registerChatRuntimeHook(v){this.runtime=v},
  registerPromptFinalizeHook(v){this.prompt=v},registerPromptEstimateFinalizeHook(v){this.estimate=v}};
-const libs=['engine','files','manager','pace','round','trail','flow'].map(f=>read('lib/'+f+'.js')).join('\n');
+const libs=['engine','files','stage','manager','pace','round','trail','flow'].map(f=>read('lib/'+f+'.js')).join('\n');
 const probe=Function('ToolPkg','exports',(built?'':libs+'\n')+read(path.join(built||'viewer','main.js'))+'\nreturn exports')(api,{});
 probe.registerToolPkg();
 const {m,io,od,flow,round,trail,pace}=Function(libs+'\nreturn {m:RP07,io:Files07,od:ODTracker,flow:Flow07,round:Round07,trail:Trail07,pace:Pace07}')();
@@ -165,6 +165,7 @@ async function tests(){
  await require('./tests/turns.cjs')(harness);
  await require('./tests/rollback.cjs')(harness);
  await require('./tests/pacing.cjs')(harness);
+ await require('./tests/stage.cjs')(harness);
  if(process.env.TRACKER_PLAYTEST)await require(process.env.TRACKER_PLAYTEST)(harness);
 }
 tests().catch(e=>{console.error(e);process.exitCode=1});
