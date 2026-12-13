@@ -6,6 +6,7 @@ function Screen(ctx) {
   const [info,setInfo]=ctx.useState("rpTrailInfo",null);
   const [mode,setMode]=ctx.useState("rpMode","SUMMARY"), [route,setRoute]=ctx.useState("rpRoute","");
   const [once,setOnce]=ctx.useState("rpOnce",false);
+  const [draft,setDraft]=ctx.useState("rpPacing","");
   const [page,setPage]=ctx.useState("rpPage","snapshot");
   const [id,setId]=ctx.useState("rpId",null), [record,setRecord]=ctx.useState("rpRecord",null);
   const [input,setInput]=ctx.useState("rpInput",""), [incoming,setIncoming]=ctx.useState("rpDoc",null);
@@ -77,7 +78,9 @@ function Screen(ctx) {
       body.push(ui.TextField({label,value:String(value),singleLine:f.type!=="text",maxLines:f.type==="text"?6:1,onValueChange:setValue}));
     }
     if(row.auto&&info?.retained)text("修改会更新当前存档。依赖原值的后续存档将失效。");
-    button("保存修改",()=>{
+    const override=row.pace?.rules.some(r=>r.key===field);
+    if(override)text("手动修正可以越过本项的自动限制。实际改值会重算这项的间隔。");
+    button(override?"确认手动修正":"保存修改",()=>{
       let v=value;
       if(f.type==="meter"||f.type==="counter"){
         if(!String(v).trim())throw Error("请输入数字。");
@@ -87,9 +90,64 @@ function Screen(ctx) {
     });
     back();
   }
+  function changeRule(rule){
+    const p=Pace07.parseDraft(draft);
+    p.rules=p.rules.filter(r=>r.key!==rule.key);
+    if(!rule.remove)p.rules.push(rule);
+    setDraft(JSON.stringify(p,null,2));
+  }
+  function pacing(){
+    const d=api.def(row.doc);
+    text("只在需要分阶段的剧情里选字段。限制在自动结算时生效。超出规则的改动整项不采用，其他字段照常结算。");
+    text("有顺序的单选可逐项前进，普通数值可逐轮增加。两侧共用上限，都不自动倒退。别给可逆选项或日常开销加限制。");
+    const p=Pace07.parseDraft(draft,true);
+    if(p)for(const f of d.fields){
+      const k=f.key,label=(f.label||k)+(f.label?" ("+k+")":"");
+      header(label);
+      const rule=p.rules.find(r=>r.key===k),hidden=p.omit.includes(k);
+      if(rule){
+        text(Pace07.summary({rules:[rule],omit:[]}));
+        if(rule.side!=="manual")button("间隔 "+(rule.gap||0)+" 轮 · 点按切换",()=>{
+          const choices=[0,1,2,3,5,10];
+          changeRule({...rule,gap:choices[(choices.indexOf(rule.gap||0)+1)%choices.length]});
+        });
+        button("移除此项限制",()=>changeRule({key:k,remove:true}));
+      }else if(Pace07.supported(d,f)){
+        if(f.type==="enum"){
+          text(f.options.join(" → "));
+          button("按此顺序逐项前进",()=>changeRule({key:k}));
+        }else if(f.type==="counter"||f.type==="meter")
+          button("每轮最多加 1",()=>changeRule({key:k,maxGain:1}));
+        if(f.visible===true&&d.userEditable===true)
+          button("只允许手动修改",()=>changeRule({key:k,side:"manual"}));
+      }
+      button(hidden?"主聊已省略 · 恢复发送":"从主聊中省略",()=>{
+        p.omit=hidden?p.omit.filter(x=>x!==k):p.omit.concat(k);
+        setDraft(JSON.stringify(p,null,2));
+      });
+    }
+    if(!p)text("请在编辑节奏 JSON 里检查格式。也可以重新打开本局节奏，放弃这次草稿。");
+    text("间隔指第一次和每次推进前必须先完成的整轮数。省略仅影响主聊的 07 状态段，结算模型仍能看到全量值。请检查派生文字和卡内有无重复信息。");
+    button("编辑节奏 JSON",()=>go("paceJson"));
+    button("预览设置",review);
+    if(row.pace)button("清除本局节奏设置并停止发送",()=>commit({...row,pace:null,inject:false},"已清除限制和省略设置。"));
+    back("manage");
+  }
+  function review(){
+    const p=Pace07.parse(draft,api.def(row.doc),row.values);
+    setDraft(JSON.stringify(p,null,2));go("pacePreview");
+  }
   function autoPanel(){
     const names={capsules:"本地胶囊",SUMMARY:"摘要模型",CHAT:"聊天模型"};
     header("自动结算 · "+names[row.auto.mode]);
+    if(row.last?.pacing){
+      const {pre,post}=row.last.pacing;
+      if(pre.length||post.length){
+        header("上轮被拦下的更新");
+        for(const s of pre)text("玩家侧 · "+s);
+        for(const s of post)text("角色侧 · "+s);
+      }
+    }
     if(info?.moved)header("已按当前聊天恢复 07。");
     if(info?.cancelled)text("已取消不再匹配的待结算记录。");
     if(info?.reason)text(info.reason,"bodyMedium","error");
@@ -127,6 +185,7 @@ function Screen(ctx) {
     title=row?.auto?"本局 07 · 自动":"本局 07 · 手动";
     if(row){
       text(row.doc.name+" · "+(!row.doc.enabled?"已暂停":info?.blocked?"待核对":row.inject?"随聊天发送":"仅本地"));
+      if(row.pace)text("本局节奏已设置"+(row.auto?"":" · 自动限制未运行"));
       if(row.auto)autoPanel();
       else text("剧情变化后请手动更新。");
       if(api.def(row.doc).userEditable!==true)text("作者没有开放手动修改。");
@@ -173,6 +232,7 @@ function Screen(ctx) {
       button(append?"改为替换":"改为只追加新字段",()=>{api.plan(incoming,row,!append);setAppend(!append);setHidden(false)});
       if(planned.skipped.length)text("跳过同名字段 "+planned.skipped.join("、"));
     }
+    if(row?.pace)text("替换或追加后清除原有节奏和省略设置，请在开启发送前重新核对。");
     text("确认后仅保存在当前聊天和角色下，默认不发送给模型。");
     button(append?"确认追加":row?"确认替换并重置":"绑定到本局 RP",()=>commit({
       doc:planned.doc,values:planned.values,inject:false
@@ -184,6 +244,11 @@ function Screen(ctx) {
     editor();
   }else if(page==="manage"){
     title="管理本局 07";
+    if(row.pace)text(Pace07.summary(row.pace));
+    if(row.auto)text("修改本局节奏前请先核对进度，再关闭自动结算。关闭会清除版本存档。");
+    else button("本局节奏 · 防爆冲",()=>{
+      setDraft(JSON.stringify(row.pace||{rules:[],omit:[]},null,2));go("pace");
+    });
     if(row.doc.enabled){
       if(!row.auto)button("开启自动结算",()=>{
         setMode(Round07.capsuleMode(api.def(row.doc))?"capsules":"SUMMARY");setOnce(false);setRoute("");go("auto");
@@ -193,14 +258,35 @@ function Screen(ctx) {
     }
     button(row.doc.enabled?"暂停 07":"恢复 07",()=>commit({...row,doc:{...row.doc,enabled:!row.doc.enabled},inject:false},"已保存。发送已关闭。"));
     button("查看定义和规则",()=>go("definition"));
+    if(row.pace)text("导出不含本局节奏和省略设置。");
     button("导出 07 定义",async()=>setMessage("已保存定义，不含本局进度。\n"+await api.exportFile(row.doc)));
     button("把当前值另存为新开局",()=>go("checkpoint"));
     button("替换或追加",()=>go("import"));
     button("解除绑定",()=>go("unbind"));
     back();
+  }else if(page==="pace"){
+    title="本局节奏 · 防爆冲";
+    pacing();
+  }else if(page==="paceJson"){
+    title="高级设置 · 仅本局";
+    text("可粘贴单独的节奏规则，或修改 maxGain 增量、gap 间隔等。这里不用粘贴原始 07。");
+    body.push(ui.TextField({label:"节奏 JSON",value:draft,minLines:4,maxLines:10,onValueChange:setDraft}));
+    button("预览设置",review);
+    back("pace");
+  }else if(page==="pacePreview"){
+    title="核对本局节奏";
+    const p=Pace07.parse(draft,api.def(row.doc),row.values);
+    text(Pace07.summary(p));
+    if(p.rules.some(r=>r.needs||r.daily))text(JSON.stringify(p.rules.filter(r=>r.needs||r.daily),null,2));
+    text("不会改写 07。保存后先停止发送，按需重新开启。自动限制不拦手动修正，不改正文。");
+    header("主聊的 07 预览");
+    text(api.stateBlock({...row,pace:p},id.name).text||"不发送 07 状态段");
+    button("保存本局节奏",()=>commit({...row,pace:p,inject:false},"设置已保存。可在管理 07 中开启自动结算。"));
+    back("pace");
   }else if(page==="auto"){
     title="自动结算 · 本局 RP";
-    text("从下一轮开始。插件核对本局最近消息，把全部字段当前值（含隐藏项）随普通文字聊天发送。请只用可信的卡。");
+    if(row.pace)text(Pace07.summary(row.pace));
+    text("从下一轮开始。插件核对最近消息。除明确省略的字段外，全部当前值（含隐藏项）随普通文字聊天发送。请只用可信的卡。");
     text("为方便回滚，本机最多保留 32 份回复的 07 进度。删除聊天里的消息后，相应存档仍可能保留。解除本局绑定可清除插件记录。");
     const options=[["SUMMARY","使用摘要模型"],["CHAT","使用聊天模型"]];
     if(Round07.capsuleMode(api.def(row.doc)))options.unshift(["capsules","本地处理计数和胶囊"]);
@@ -217,6 +303,9 @@ function Screen(ctx) {
       const markers=mode==="capsules"?"":route.trim();
       if(markers.length>512||markers&&!markers.split(/\r?\n/).every(s=>/^\[Active External: [^\]\n]+\] .+$/.test(s)))
         throw Error("只能填写剧情中的标记行。");
+      if(mode!=="capsules"&&once&&row.pace?.rules.some(r=>r.side==="character"&&
+          (api.def(row.doc).fields.find(f=>f.key===r.key)?.evidence||"both")==="both"))
+        throw Error("节奏设置指定了角色侧。请将双方字段改为两侧分别判定。");
       return commit({...row,auto:{mode,bothOnce:mode!=="capsules"&&once,route:markers},inject:true},"本局自动结算已开启。");
     });
     back("manage");
@@ -239,9 +328,10 @@ function Screen(ctx) {
     back("manage");
   }else if(page==="send"){
     title="随聊天发送 07";
-    text("启用后，这局普通文字聊天会把全部当前字段值（包括隐藏字段）交给聊天模型。请先核对内容，只使用可信的角色卡。");
+    if(row.pace?.omit.length)text("主聊将省略 "+row.pace.omit.join("、")+"。其他当前值包括隐藏项都会发送。");
+    else text("启用后，这局普通文字聊天会把全部当前字段值（包括隐藏字段）交给聊天模型。请先核对内容，只使用可信的角色卡。");
     text("不会自动改数值。过期的状态也会影响剧情，请及时更新。");
-    button("确认发送全部字段",()=>commit({...row,inject:true},"已开启，下一次普通聊天生效。"));
+    button(row.pace?.omit.length?"确认按设置发送":"确认发送全部字段",()=>commit({...row,inject:true},"已开启，下一次普通聊天生效。"));
     back("manage");
   }else if(page==="definition"){
     title="07 定义 · 含隐藏项";

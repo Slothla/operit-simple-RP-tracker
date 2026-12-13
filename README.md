@@ -2,9 +2,9 @@
 
 在 [Operit](https://github.com/AAswordman/Operit) 里玩 RP，平时看故事，想查进度时长按消息。
 
-**0.4.0 测试版 · 面向 Operit 一代标准文字聊天**
+**0.5.0 测试版 · 面向 Operit 一代标准文字聊天**
 
-[下载插件 .toolpkg](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.4.0.toolpkg) · [《末班船》角色卡](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/ferry.json) · [配套 07](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/07_State_Tracker.json) · [退回 0.3.0](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/a19b2b9e851330bfad76a3fc7a79fb5673d8c238/dist/simple-RP-tracker-0.3.0.toolpkg)
+[下载插件 .toolpkg](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.5.0.toolpkg) · [《末班船》角色卡](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/ferry.json) · [配套 07](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/07_State_Tracker.json) · [退回 0.4.0](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/03695038eb0ab21ff149aa3ed1c0ebbecc70c5d5/dist/simple-RP-tracker-0.4.0.toolpkg)
 
 世界书里可以写“码头有个寄存柜，林禾值夜班”。Tracker 记的是“你刚把蓝伞寄在这里，后来又取走了”。
 
@@ -15,6 +15,8 @@
 
 两种记录可以单独使用，互相不会覆盖。**自动结算默认关闭，升级也不会自动开启。** 如果只想读消息里的状态，长按查看即可。
 
+0.5 新增[可选的本局节奏](#只在分阶段的-rp-里防爆冲)。支持拦截跳级、限制单轮增量、设置间隔，也可以让主聊只收到你选定的字段。
+
 ## 在手机上试一局
 
 1. 在插件管理里导入并启用上面的 `.toolpkg`。旧版请按同一插件升级。仓库 ZIP 不能直接安装。
@@ -22,13 +24,36 @@
 3. 发一句“我把蓝伞寄在这里”。预期正文后只留一个 ◇。长按 AI 回复，选「查看本轮状态 · 07」。如果模型按开场格式回复，清单里会有蓝伞。
 4. 点「本局 07 → 导入 07 → 选择文件」，选 `07_State_Tracker.json`，预览后点「绑定到本局 RP」。也可粘贴完整的 07 文本。
 5. 点「修改 行李签」，勾选蓝伞并保存。关闭再打开，蓝伞应该还在。另开一局，不会带过去。
-6. 如果希望模型参考你填的值，点「管理 07 → 设置随聊天发送」，看完提示再确认。默认只保存在本机。**开启后会发送隐藏字段的值。** 模型收到的值会一直沿用到你下次修改，请及时更新。
+6. 如果希望模型参考你填的值，点「管理 07 → 设置随聊天发送」，看完提示再确认。默认只保存在本机。**默认会发送隐藏字段的值。** 模型收到的值会一直沿用到你下次修改，请及时更新。
 
 如果只想查看内部快照，做到第 3 步就可以了。无需额外安装制卡 Skill。陪伴聊天无需绑定 07。
 
+## 只在分阶段的 RP 里防爆冲
+
+普通聊天、背包、可反复变动的关系都可以照旧。**本局节奏默认关闭**。即使角色已经绑定了 07，升级也不会替你选择任何字段。
+
+想试试跳级会怎样，可以使用 [林芮 · 末班电台](https://raw.githubusercontent.com/Slothla/operit-character-builder/v0.1.9/examples/LinRui-rp.json) 和 [电台 07](https://raw.githubusercontent.com/Slothla/operit-character-builder/v0.1.9/examples/07_Radio.json)。林芮能自己挑搭档之前，台里要先收到你的试音，再看你独立录完一期外景。
+
+1. 绑定 07 后打开「本局 07 → 管理 07 → 本局节奏 · 防爆冲」。如果这局已在自动结算，先看下方的存档提示。
+2. 在「台里近况」下核对三项顺序，选「按此顺序逐项前进」。点一次「间隔 0 轮 · 点按切换」改为 1，表示开局和每次推进后都至少隔一整轮才能再变。只想拦跳级就保持 0。
+3. 点「预览设置」，看看主聊实际会收到哪些值。保存后回到「管理 07 → 开启自动结算」，选摘要或聊天模型。节奏检查在本机执行，本身不多调模型。
+4. 如果结算模型从开局直接选了最后一项，插件保留原值，不赠送中间那一步。打开「本局 07」可以看到上轮被拦下的字段和原因。获得挑选权之后，林芮仍然可以不邀请你。
+
+**存档提示**　建议开局时设置。已有自动结算的对话要先核对进度、备份，再关闭自动结算才能改规则。关闭会保留当前值，清除版本存档和间隔计数。重新开启重新计时。替换、追加或重新导入 07 后需要重新设置。
+
+| 想控制什么 | 怎么设置 |
+| --- | --- |
+| 阶段 | 只给顺序固定的单选打开逐项前进。整轮最多推进一项，不能自动倒退 |
+| 熟悉度等数值 | 选「每轮最多加 1」。两次判断共用上限。想设其他上限可编辑节奏 JSON |
+| 必须亲自确认的事件 | 对允许编辑的字段选「只允许手动修改」。自动更新会被挡住。手动修正可以越过自动限制 |
+| 主聊不应知道的分数 | 选「从主聊中省略」，把当前处境留给主聊。另查卡文、历史和派生字段有没有重复写出分数。结算模型仍会收到所有当前值 |
+| 分数达标后才可推进、只接受玩家侧证据、按剧情日期限次 | 见[高级规则与示例](PACING.md) |
+
+按钮只管**本局外部 07**。它能限制写入的值，无法判断一件事在剧情里是否真的发生，也不会重写正文或修复模型自管的内部快照。节奏设置与原始 07 分开保存，导出到 SlothTale 的定义和进度不携带这些本地规则。
+
 ## 开启本局自动结算
 
-先绑定 07，再点「管理 07 → 开启自动结算」。选好方式后确认，从下一轮生效。**两种自动模式都会把包括隐藏字段在内的当前值给聊天模型。** 不需要发送时，可以只在本机手动记录。
+先绑定 07，再点「管理 07 → 开启自动结算」。选好方式后确认，从下一轮生效。**除本局节奏中明确省略的字段外，两种自动模式都会把包括隐藏项在内的当前值给聊天模型。** 不需要发送时，可以只在本机手动记录。
 
 | 方式 | 适用场景 | 每轮额外模型请求 |
 | --- | --- | --- |
@@ -61,10 +86,11 @@
 
 ## 升级与回退
 
-升级前留好原始角色文件，在「管理 07」里导出原定义并把当前值另存为新开局。按同一插件升级。0.4 能读取 0.3 的当前值，只接续能核对上的最近进度，无法补出升级前所有回复版本的存档。导出文件只带定义或开局值。
+升级前留好原始角色文件，在「管理 07」里导出原定义并把当前值另存为新开局。按同一插件升级。0.5 沿用 0.4 的本局数据，已有的自动结算和回滚记录可以继续使用。也能读取 0.3 的当前值，只接续能核对上的最近进度，无法补出升级前所有回复版本的存档。导出文件只带定义或开局值。
 
-回退前先核对当前选中的回复并导出，再关闭自动结算和发送，按宿主支持的方式替换旧包。**关闭自动结算会保留当前值并清除版本存档。** 如果客户端不允许降级，可以留在 0.4 使用手动模式，无需清除应用数据。
+回退前先核对当前选中的回复并导出，再关闭自动结算和发送，按宿主支持的方式替换旧包。**关闭自动结算会保留当前值并清除版本存档。** 如果客户端不允许降级，可以留在 0.5 使用手动模式，无需清除应用数据。
 
+- [0.4.0 测试版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/03695038eb0ab21ff149aa3ed1c0ebbecc70c5d5/dist/simple-RP-tracker-0.4.0.toolpkg) 保留按分支恢复进度的能力。旧版不执行节奏限制和省略设置，重新开启发送前请核对全部字段。
 - [0.3.0 测试版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/a19b2b9e851330bfad76a3fc7a79fb5673d8c238/dist/simple-RP-tracker-0.3.0.toolpkg) 支持自动结算。回退后切换版本和删除消息需要自行核对进度。
 - [0.2.0 手动版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/7c4c10b219506f200992385b7b5da5af9c67edd3/dist/simple-RP-tracker-0.2.0.toolpkg) 支持按局绑定和导出。若替换后看不到进度，可以重新导入另存的开局文件。
 - [0.1.2 只读版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.1.2.toolpkg) 只能查看内部快照。

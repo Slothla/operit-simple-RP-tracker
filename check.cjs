@@ -6,10 +6,10 @@ const built=process.env.TRACKER_BUILT;
 const api={registerXmlRenderPlugin(v){this.xml=v},registerChatMessageMenuItem(v){this.menu=v},
  registerChatMessageHook(v){this.persisted=v},registerChatRuntimeHook(v){this.runtime=v},
  registerPromptFinalizeHook(v){this.prompt=v},registerPromptEstimateFinalizeHook(v){this.estimate=v}};
-const libs=['engine','files','manager','round','trail','flow'].map(f=>read('lib/'+f+'.js')).join('\n');
+const libs=['engine','files','manager','pace','round','trail','flow'].map(f=>read('lib/'+f+'.js')).join('\n');
 const probe=Function('ToolPkg','exports',(built?'':libs+'\n')+read(path.join(built||'viewer','main.js'))+'\nreturn exports')(api,{});
 probe.registerToolPkg();
-const {m,io,od,flow,round,trail}=Function(libs+'\nreturn {m:RP07,io:Files07,od:ODTracker,flow:Flow07,round:Round07,trail:Trail07}')();
+const {m,io,od,flow,round,trail,pace}=Function(libs+'\nreturn {m:RP07,io:Files07,od:ODTracker,flow:Flow07,round:Round07,trail:Trail07,pace:Pace07}')();
 const script=built?read(path.join(built,'ui/snapshot.ui.js')):libs+'\n'+read('viewer/ui/snapshot.ui.js');
 const ui=Function('exports',script+'\nreturn exports.default')({});
 const independent=fn=>Function('return ('+String(fn)+')')();
@@ -161,9 +161,10 @@ async function tests(){
  a.equal(project(),null);a.equal(undo.backup,null);
  await m.save(id,undo.revision,null);a.equal(state.size,0);
  console.log('PASS: 07 types, import, edit, checkpoint, ZIP codec, preferences, isolation, undo, transient context.');
- const harness={ui,click,files,state,m,io,od,project,payload,api,flow,round,trail,setCard:value=>{card=value}};
+ const harness={ui,click,files,state,m,io,od,project,payload,api,flow,round,trail,pace,setCard:value=>{card=value}};
  await require('./tests/turns.cjs')(harness);
  await require('./tests/rollback.cjs')(harness);
+ await require('./tests/pacing.cjs')(harness);
  if(process.env.TRACKER_PLAYTEST)await require(process.env.TRACKER_PLAYTEST)(harness);
 }
 tests().catch(e=>{console.error(e);process.exitCode=1});

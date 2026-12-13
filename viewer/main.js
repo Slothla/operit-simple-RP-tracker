@@ -69,7 +69,9 @@ function project07(event,override,checkOnly=false) {
         if(override===false)return null;
         const {text,labels,held}=override||JSON.parse(String(raw));
         if(held&&!checkOnly)return null;
-        if(!text || !Array.isArray(labels))return null;
+        if(!Array.isArray(labels))return null;
+        // A fully omitted projection must still settle during real sends.
+        if(!text)return checkOnly&&labels.length===0?{silent:true}:null;
         const marker="[Simple RP Tracker / 07]\n";
         const turns=p.preparedHistory.slice();
         if(turns.some(t=>t.kind==="SYSTEM"&&t.content?.startsWith(marker)))return null;

@@ -17,7 +17,7 @@ with ZipFile(target, "w") as archive:
     # Compose dialog scripts run independently of main.js.
     for entry in ("main.js", "ui/snapshot.ui.js"):
         code = [b';(function(exports){ "use strict";']
-        for name in ("engine", "files", "manager", "round", "trail", "flow"):
+        for name in ("engine", "files", "manager", "pace", "round", "trail", "flow"):
             code.append((root / "lib" / (name + ".js")).read_bytes())
         code.extend([(viewer / entry).read_bytes(), b"})(exports);\n"])
         put(entry, b"\n".join(code))
