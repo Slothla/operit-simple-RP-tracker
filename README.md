@@ -2,9 +2,9 @@
 
 在 [Operit](https://github.com/AAswordman/Operit) 里玩 RP，平时看故事，想查进度时长按消息。
 
-**0.6.0 测试版 · 面向 Operit 一代标准文字聊天**
+**0.6.1 测试版 · 面向 Operit 一代标准文字聊天，Waifu 模式请看[下面的说明](#开着-waifu-模式时)**
 
-[下载插件 .toolpkg](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.6.0.toolpkg) · [《末班船》角色卡](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/ferry.json) · [配套 07](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/07_State_Tracker.json) · [退回 0.5.0](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/751fdbc4ea578cd73bcb74bb44ee14877206629d/dist/simple-RP-tracker-0.5.0.toolpkg)
+[下载插件 .toolpkg](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/dist/simple-RP-tracker-0.6.1.toolpkg) · [《末班船》角色卡](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/ferry.json) · [配套 07](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/main/examples/07_State_Tracker.json) · [退回 0.6.0](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/63addd77b10942cbbfb4939d2dca6d98a746a9da/dist/simple-RP-tracker-0.6.0.toolpkg)
 
 世界书里可以写“码头有个寄存柜，林禾值夜班”。Tracker 记的是“你刚把蓝伞寄在这里，后来又取走了”。
 
@@ -88,12 +88,29 @@
 
 同一段上文里，同一条输入下时间和正文完全一样的回复按同一版处理。手动修改已确认的当前进度后，依赖原值的后续存档会失效。
 
+## 开着 Waifu 模式时
+
+Waifu 模式会把一条回复拆成多个气泡分别保存。它默认关闭。
+
+| 用法 | 开着 Waifu 时 |
+| --- | --- |
+| 手动记录，设置随聊天发送 | 照常可用 |
+| 自动结算 | 不可用。插件要靠“一句玩家话、一条回复”来核对进度 |
+| 长按看本轮状态 | v1.12.2 正式版会丢掉状态块，看不到。之后的主线构建会把它留成单独一个 ◇ 气泡，长按这个气泡查看 |
+
+0.6.1 起，发现回复被拆开后不再请求结算模型，也不发送未核对的值。打开「本局 07」会看到原因。第一条被拆开的回复出现之前认不出来，那一轮可能多花一次请求。
+
+关掉 Waifu 后，还没结算过的对话从第二轮起恢复，之前几轮不补算。已经结算过的对话会停在最后核对过的进度，请关闭自动结算，把值手动改到当前剧情，再重新开启。
+
+这一节按 Operit 源码整理，还没有真机验证。
+
 ## 升级与回退
 
-升级前留好原始角色文件，在「管理 07」里导出原定义并把当前值另存为新开局。按同一插件升级。0.6 沿用 0.5、0.4 的本局数据，已有的自动结算和回滚记录可以继续使用。也能读取 0.3 的当前值，只接续能核对上的最近进度，无法补出升级前所有回复版本的存档。导出文件只带定义或开局值。
+升级前留好原始角色文件，在「管理 07」里导出原定义并把当前值另存为新开局。按同一插件升级。0.6.1 和 0.6.0 的本局数据通用。0.6 沿用 0.5、0.4 的本局数据，已有的自动结算和回滚记录可以继续使用。也能读取 0.3 的当前值，只接续能核对上的最近进度，无法补出升级前所有回复版本的存档。导出文件只带定义或开局值。
 
 回退前先核对当前选中的回复并导出，再关闭自动结算和发送，按宿主支持的方式替换旧包。**关闭自动结算会保留当前值并清除版本存档。** 如果客户端不允许降级，可以留在 0.6 使用手动模式，无需清除应用数据。
 
+- [0.6.0 测试版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/63addd77b10942cbbfb4939d2dca6d98a746a9da/dist/simple-RP-tracker-0.6.0.toolpkg) 功能相同。开着 Waifu 模式自动结算时，每轮仍会请求一次模型。
 - [0.5.0 测试版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/751fdbc4ea578cd73bcb74bb44ee14877206629d/dist/simple-RP-tracker-0.5.0.toolpkg) 保留本局节奏和历史分支。旧版不会选择阶段文案。回退前先关闭随聊天发送，避免沿用已保存的旧状态段。
 - [0.4.0 测试版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/03695038eb0ab21ff149aa3ed1c0ebbecc70c5d5/dist/simple-RP-tracker-0.4.0.toolpkg) 保留按分支恢复进度的能力。旧版不执行节奏限制和省略设置，重新开启发送前请核对全部字段。
 - [0.3.0 测试版](https://raw.githubusercontent.com/Slothla/operit-simple-RP-tracker/a19b2b9e851330bfad76a3fc7a79fb5673d8c238/dist/simple-RP-tracker-0.3.0.toolpkg) 支持自动结算。回退后切换版本和删除消息需要自行核对进度。
@@ -141,7 +158,7 @@
 - 在选中消息上查看内部快照。打开「本局 07」后，通过 Operit 查询聊天信息，按聊天 ID 和角色 ID 保存到应用本地存储。只支持已绑定角色的单人聊天。Operit 可能按名称查角色，建议同名副本加不同后缀。
 - 仅模型结算模式会通过 Operit 额外调用模型。预估用量时只读已确认的状态，不发起结算。自动模式通过宿主查询近期消息。本机保留定义、字段值、上一份备份和用于核对的消息时间与内容摘要标识。每局最多保留 32 份回复进度，各版本共用额度，字段较大时可能更少。字段值可能包含对话内容。仅使用可信的卡和定义，不要在字段里保存秘密。
 - 07 的绑定范围不会改变 Operit 的跨对话记忆开关。需要独立剧情时，请另行检查宿主的记忆设置。回滚只影响插件的外部 07。删除消息后，相关 07 存档仍可能保留在本机。需要清除本局插件记录时，请在删除聊天前解除绑定。
-- 已用 Operit 1.12.2 的注册和界面脚本做离线测试。Android 系统文件选择、权限、存储、实际模型请求和不同聊天样式仍需真机验证。
+- 离线测试用的是照 Operit 1.12.2 源码写的模拟宿主，没有运行宿主本身。接口字段已和主线 1.12.2+2 的源码逐项核对。Android 系统文件选择、权限、存储、实际模型请求和不同聊天样式仍需真机验证。
 
 ## 来源与开发
 
