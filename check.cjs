@@ -166,6 +166,7 @@ async function tests(){
  await require('./tests/rollback.cjs')(harness);
  await require('./tests/pacing.cjs')(harness);
  await require('./tests/stage.cjs')(harness);
+ await require('./tests/split.cjs')(harness);
  if(process.env.TRACKER_PLAYTEST)await require(process.env.TRACKER_PLAYTEST)(harness);
 }
 tests().catch(e=>{console.error(e);process.exitCode=1});
